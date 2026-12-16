@@ -8,6 +8,8 @@ For security problems, don't open a public issue; see [SECURITY.md](SECURITY.md)
 
 You need macOS 14 or later and Xcode 15.3 or later, with Swift 5.10 or newer (or the matching command line tools, `xcode-select --install`). Older Xcode 15 releases ship Swift 5.9, which can't compile the `nonisolated(unsafe)` stored properties the app uses. There are no third-party dependencies.
 
+With only the command line tools installed, `swift build` can fail with "plugin for module 'SwiftUIMacros' not found": newer macOS SDKs declare SwiftUI's `@State` as a macro whose plugin ships with Xcode alone. `scripts/build_app.sh` works around this by picking an older installed SDK. For plain `swift build`, point `SDKROOT` at one, for example `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk swift build`.
+
 ```sh
 git clone <your fork> Freefall
 cd Freefall

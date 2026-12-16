@@ -45,6 +45,53 @@ done
 
 cd "$ROOT"
 
+# --- SDK -------------------------------------------------------------------------------
+#
+# Newer macOS SDKs declare SwiftUI's @State as a macro. Its compiler plugin ships with Xcode
+# but not with the Command Line Tools, so with only the Command Line Tools installed the build
+# fails with "plugin for module 'SwiftUIMacros' not found". In that case, build against the
+# newest installed SDK that still declares @State as a property wrapper. Set SDKROOT to choose
+# the SDK yourself and skip this check.
+
+sdk_declares_state_macro() {
+    local interface
+    for interface in "$1"/System/Library/Frameworks/SwiftUICore.framework/Versions/A/Modules/SwiftUICore.swiftmodule/*-apple-macos.swiftinterface; do
+        if grep -qs 'public macro State(' "$interface"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+if [[ -z "${SDKROOT:-}" ]]; then
+    developer_dir="${DEVELOPER_DIR:-$(xcode-select -p 2>/dev/null || true)}"
+    default_sdk="$(xcrun --sdk macosx --show-sdk-path 2>/dev/null || true)"
+    if [[ "$developer_dir" == */CommandLineTools && -d "$default_sdk" ]] \
+        && sdk_declares_state_macro "$default_sdk" \
+        && [[ -z "$(find "$developer_dir/usr/lib/swift" -name '*SwiftUIMacros*' -print -quit 2>/dev/null)" ]]; then
+        default_sdk_name="$(basename "$(cd -P "$default_sdk" && pwd)")"
+        fallback_sdk=""
+        while IFS= read -r sdk; do
+            # MacOSX26.sdk and the like are links to a full version; look at each SDK once.
+            [[ -L "$sdk" ]] && continue
+            if ! sdk_declares_state_macro "$sdk"; then
+                fallback_sdk="$sdk"
+                break
+            fi
+        done < <(find "$developer_dir/SDKs" -maxdepth 1 -name 'MacOSX[0-9]*.sdk' 2>/dev/null | sort -V -r)
+        if [[ -z "$fallback_sdk" ]]; then
+            echo "error: $default_sdk_name declares SwiftUI's @State as a macro, and its compiler plugin" >&2
+            echo "error: (SwiftUIMacros) ships with Xcode, not the Command Line Tools." >&2
+            echo "error: Install Xcode and select it with 'sudo xcode-select -s /Applications/Xcode.app'," >&2
+            echo "error: or set SDKROOT to an older macOS SDK." >&2
+            exit 1
+        fi
+        echo "==> $default_sdk_name needs Xcode's SwiftUI macro plugin, which the Command Line Tools lack;"
+        echo "    building with $(basename "$fallback_sdk") instead (set SDKROOT to override)"
+        export SDKROOT="$fallback_sdk"
+    fi
+fi
+
 # --- Compile ---------------------------------------------------------------------------
 
 echo "==> Building $APP_NAME (release)"

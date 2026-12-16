@@ -71,6 +71,7 @@ At rest the bar is a small capsule at the top of the screen that reads "Ask Free
 
 - macOS 14 Sonoma or later, on Apple Silicon or Intel.
 - Xcode 15.3 or later (Swift 5.10 or newer), or its command line tools (`xcode-select --install`), to build.
+  With only the command line tools, the newest macOS SDK may need a SwiftUI macro plugin that ships with Xcode alone; `scripts/build_app.sh` then builds with an older installed SDK, or you can set `SDKROOT` yourself.
 - One of: the Claude Code CLI signed in to your Claude account, an API key from a supported provider, or Ollama or LM Studio running locally.
 
 ### Build and open
